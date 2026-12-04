@@ -8,6 +8,7 @@ import { DealerChip } from './DealerChip';
 import { PresetCombo } from './PresetCombo';
 import { BlindTimer, BlindControls } from './BlindTimer';
 import { cardFace } from './cardFaces';
+import { seatLayout, wideFocusSeatLayout } from './seatLayout';
 import './style.css';
 const isHost = location.pathname === '/host',
   storageKey = isHost ? 'poker.host' : 'poker.player';
@@ -95,6 +96,20 @@ function Card({
 function cardsToLift(cards: string[] = [], combination: string[] = []): string[] {
   const selected = cards.filter((card) => combination.includes(card));
   return selected.length < cards.length ? selected : [];
+}
+function RebuyDots({ count }: { count: number }) {
+  return (
+    <>
+      <span className="sr-only">Ребаев: {count}</span>
+      {count > 0 && (
+        <span className="rebuy-dots" title={`Ребаев: ${count}`} aria-hidden="true">
+          {Array.from({ length: count }, (_, index) => (
+            <i key={index} />
+          ))}
+        </span>
+      )}
+    </>
+  );
 }
 function App() {
   const [token, setToken] = useState(() =>
@@ -358,6 +373,72 @@ function App() {
       ))}
     </div>
   );
+  const tableCaption = () => (
+    <div
+      className={winners.length ? 'table-caption winner-result' : 'table-caption'}
+      aria-live="polite"
+    >
+      {winners.length
+        ? winnerLabel
+        : stage === 'waiting'
+          ? 'Пусть вечер начнётся'
+          : stage === 'river'
+            ? 'Все карты на столе. Решение за вами.'
+            : 'Общие карты открывает ведущий'}
+    </div>
+  );
+  const handControls = () => (
+    <div className="controls">
+      <div>
+        <span className="eyebrow">УПРАВЛЕНИЕ РАЗДАЧЕЙ</span>
+        <p>
+          {stage === 'waiting'
+            ? 'Добавьте минимум двух игроков и раздайте карты.'
+            : stage === 'river'
+              ? 'Обсудите результат и завершите раздачу.'
+              : 'Ставки и решения остаются за вашим столом.'}
+        </p>
+      </div>
+      <div className="control-buttons">
+        {stage === 'waiting' ? (
+          <button
+            className="primary"
+            disabled={!canAct || activePlayers.length < 2}
+            onClick={() => command('deal')}
+          >
+            ♠ Раздать карты
+          </button>
+        ) : (
+          <>
+            {stage !== 'river' && (
+              <button className="primary" disabled={!canAct} onClick={() => command('advance')}>
+                {stage === 'preflop'
+                  ? 'Открыть флоп'
+                  : stage === 'flop'
+                    ? 'Открыть тёрн'
+                    : 'Открыть ривер'}{' '}
+                →
+              </button>
+            )}
+            <button
+              className={stage === 'river' ? 'primary' : 'secondary'}
+              disabled={!canAct}
+              onClick={() =>
+                setConfirm({
+                  action: 'finish',
+                  title: 'Завершить раздачу?',
+                  description:
+                    'Личные и общие карты исчезнут у всех игроков. Следующую раздачу вы запустите отдельно.',
+                })
+              }
+            >
+              Завершить раздачу
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
   return (
     <div
       className={
@@ -515,10 +596,7 @@ function App() {
                   '--seat-bottom-gap':
                     (Math.max(
                       0,
-                      ...activeSeats.map(
-                        (_, i) =>
-                          50 + 43 * Math.sin((i / activeSeats.length) * Math.PI * 2 - Math.PI / 2),
-                      ),
+                      ...activeSeats.map((_, i) => seatLayout(i, activeSeats.length, tableFocus).y),
                     ) -
                       100) /
                       1.45 +
@@ -542,25 +620,13 @@ function App() {
                 <div className="table-wordmark">
                   ЗА СТОЛОМ <span>♠</span>
                 </div>
-                {board()}
                 <div className="stage-pill">{STAGES[stage]}</div>
-                <div
-                  className={winners.length ? 'table-caption winner-result' : 'table-caption'}
-                  aria-live="polite"
-                >
-                  {winners.length
-                    ? winnerLabel
-                    : stage === 'waiting'
-                      ? 'Пусть вечер начнётся'
-                      : stage === 'river'
-                        ? 'Все карты на столе. Решение за вами.'
-                        : 'Общие карты открывает ведущий'}
-                </div>
+                {board()}
+                {(!tableFocus || (stage === 'river' && winners.length > 0)) && tableCaption()}
               </div>
               {activeSeats.map((p, i) => {
-                const angle = (i / Math.max(activeSeats.length, 1)) * Math.PI * 2 - Math.PI / 2,
-                  x = 50 + 43 * Math.cos(angle),
-                  y = 50 + 43 * Math.sin(angle);
+                const seat = seatLayout(i, activeSeats.length, tableFocus);
+                const wideSeat = wideFocusSeatLayout(i, activeSeats.length);
                 return (
                   <div
                     key={p.id}
@@ -577,18 +643,25 @@ function App() {
                     }
                     style={
                       {
-                        left: x + '%',
-                        top: y + '%',
-                        '--dx': 50 - x + 'cqw',
-                        '--dy': (50 - y) * 0.6 + 'cqw',
+                        '--seat-x': seat.x + '%',
+                        '--seat-y': seat.y + '%',
+                        '--wide-seat-x': wideSeat.x + '%',
+                        '--wide-seat-y': wideSeat.y + '%',
+                        '--wide-card-x': wideSeat.cardX - wideSeat.x + 'cqw',
+                        '--wide-card-y': (wideSeat.cardY - wideSeat.y) / 1.45 + 'cqw',
+                        '--dx': 50 - seat.x + 'cqw',
+                        '--dy': (50 - seat.y) * 0.6 + 'cqw',
                         '--delay': i * 90 + 'ms',
-                        '--card-x': -9 * Math.cos(angle) + 'cqw',
-                        '--card-y': (-12 * Math.sin(angle)) / 1.45 + 'cqw',
+                        '--card-x': seat.cardX - seat.x + 'cqw',
+                        '--card-y': (seat.cardY - seat.y) / 1.45 + 'cqw',
                       } as React.CSSProperties
                     }
                   >
                     {p.inHand && (
-                      <div className="seat-cards" key={table.hand}>
+                      <div
+                        className={'seat-cards' + (p.shownCards?.length ? ' revealed-hand' : '')}
+                        key={table.hand}
+                      >
                         <Card
                           small
                           value={p.shownCards?.[0]}
@@ -605,16 +678,7 @@ function App() {
                     <div className="seat-name" title={p.name}>
                       {p.name}
                     </div>
-                    <span className="seat-status">
-                      <i />
-                      {p.folded
-                        ? 'Слил'
-                        : p.inHand
-                          ? 'В раздаче'
-                          : p.online
-                            ? 'За столом'
-                            : 'Не в сети'}
-                    </span>
+                    <RebuyDots count={p.rebuys} />
                   </div>
                 );
               })}
@@ -628,61 +692,9 @@ function App() {
                       : 'Добавьте игроков справа'}
                 </div>
               )}
+              {tableFocus && handControls()}
             </div>
-            <div className="controls">
-              <div>
-                <span className="eyebrow">УПРАВЛЕНИЕ РАЗДАЧЕЙ</span>
-                <p>
-                  {stage === 'waiting'
-                    ? 'Добавьте минимум двух игроков и раздайте карты.'
-                    : stage === 'river'
-                      ? 'Обсудите результат и завершите раздачу.'
-                      : 'Ставки и решения остаются за вашим столом.'}
-                </p>
-              </div>
-              <div className="control-buttons">
-                {stage === 'waiting' ? (
-                  <button
-                    className="primary"
-                    disabled={!canAct || activePlayers.length < 2}
-                    onClick={() => command('deal')}
-                  >
-                    ♠ Раздать карты
-                  </button>
-                ) : (
-                  <>
-                    {stage !== 'river' && (
-                      <button
-                        className="primary"
-                        disabled={!canAct}
-                        onClick={() => command('advance')}
-                      >
-                        {stage === 'preflop'
-                          ? 'Открыть флоп'
-                          : stage === 'flop'
-                            ? 'Открыть тёрн'
-                            : 'Открыть ривер'}{' '}
-                        →
-                      </button>
-                    )}
-                    <button
-                      className={stage === 'river' ? 'primary' : 'secondary'}
-                      disabled={!canAct}
-                      onClick={() =>
-                        setConfirm({
-                          action: 'finish',
-                          title: 'Завершить раздачу?',
-                          description:
-                            'Личные и общие карты исчезнут у всех игроков. Следующую раздачу вы запустите отдельно.',
-                        })
-                      }
-                    >
-                      Завершить раздачу
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
+            {!tableFocus && handControls()}
             <div className="footnote">
               <span>◈ Личные карты видны всем после открытия игроком</span>
               <span>
@@ -749,21 +761,36 @@ function App() {
                   <li
                     key={p.id}
                     data-seat-row={p.id}
-                    className={seats.dragging === p.id ? 'dragged-player' : ''}
+                    className={
+                      (seats.dragging === p.id ? 'dragged-player ' : '') +
+                      (p.eliminated ? 'eliminated-player' : '')
+                    }
                   >
                     <button
-                      className="seat-handle"
+                      className={'seat-handle' + (p.online ? ' connected' : '')}
                       type="button"
                       disabled={
                         !connected || busy || stage !== 'waiting' || table.players.length < 2
                       }
-                      aria-label={'Переместить ' + p.name}
+                      aria-label={
+                        'Переместить ' +
+                        p.name +
+                        (p.eliminated
+                          ? ', выбыл из турнира'
+                          : p.online
+                            ? ', подключён'
+                            : ', не подключён')
+                      }
                       aria-describedby="seat-help"
                       title="Перетащить; с клавиатуры — стрелки вверх/вниз"
                       onPointerDown={(e) => seats.startDrag(e, p.id)}
                       onKeyDown={(e) => seats.keyboardMove(e, p.id)}
                     >
-                      ⠿
+                      <span className="seat-handle-dots" aria-hidden="true">
+                        {Array.from({ length: 6 }, (_, index) => (
+                          <i key={index} />
+                        ))}
+                      </span>
                     </button>
                     <div>
                       <strong title={p.name}>
@@ -777,15 +804,7 @@ function App() {
                           </span>
                         )}
                       </strong>
-                      <small className={p.online && !p.eliminated ? 'online-text' : ''}>
-                        {p.eliminated
-                          ? 'Выбыл из турнира'
-                          : p.online
-                            ? 'Подключён'
-                            : 'Ожидает подключения'}
-                        {' · Ребаи: '}
-                        {p.rebuys}
-                      </small>
+                      <RebuyDots count={p.rebuys} />
                     </div>
                     <button
                       className="icon-button"

@@ -478,7 +478,6 @@ h2 {
   color: var(--muted);
 }
 .connection i,
-.seat-status i,
 .participants i {
   width: 6px;
   height: 6px;
@@ -707,6 +706,8 @@ h2 {
 }
 .seat {
   position: absolute;
+  left: var(--seat-x);
+  top: var(--seat-y);
   transform: translate(-50%, -50%);
   text-align: center;
   min-width: 83px;
@@ -741,21 +742,22 @@ h2 {
   border-radius: 4px;
   padding: 3px 7px;
 }
-.seat-status {
-  display: inline-flex;
-  gap: 4px;
+.rebuy-dots {
+  display: flex;
   align-items: center;
-  font-size: 9px;
-  color: #a8b9a7;
-  margin-top: 3px;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 5px;
 }
-.seat-status i {
-  width: 4px;
-  height: 4px;
-  background: #7ac09d;
+.rebuy-dots i {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: #d65155;
 }
-.offline .seat-status i {
-  background: #8f7e5f;
+.seat .rebuy-dots {
+  justify-content: center;
 }
 .dealer {
   position: absolute;
@@ -1051,14 +1053,9 @@ h2 {
   overflow: hidden;
   white-space: nowrap;
 }
-.player-list small {
-  display: block;
-  font-size: 9px;
-  color: #8b9587;
-  margin-top: 4px;
-}
-.player-list small.online-text {
-  color: #8cbd9f;
+.player-list li.eliminated-player strong {
+  color: #829087;
+  text-decoration: line-through;
 }
 .icon-button {
   background: transparent;
@@ -1662,9 +1659,6 @@ footer span {
     max-width: 73px;
     padding: 3px;
   }
-  .seat-status {
-    font-size: 8px;
-  }
   .seat-cards {
     top: -22px;
   }
@@ -1851,20 +1845,36 @@ footer span {
   flex-shrink: 0;
   width: 25px;
   padding: 0;
-  color: #9caf9b;
   background: transparent;
-  font-size: 24px;
   cursor: grab;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+.seat-handle-dots {
+  display: grid;
+  grid-template-columns: repeat(2, 5px);
+  gap: 2px;
+  place-content: center;
+  height: 100%;
+  pointer-events: none;
+}
+.seat-handle-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #9caf9b;
+}
 .seat-handle:active {
   cursor: grabbing;
 }
 .seat-handle:disabled {
+  opacity: 1;
   cursor: not-allowed;
+}
+.seat-handle.connected .seat-handle-dots i {
+  background: #08763f;
 }
 .player-list.reordering {
   user-select: none;
@@ -1876,6 +1886,9 @@ footer span {
 }
 .player-list li {
   min-height: 62px;
+}
+.player-list button:disabled {
+  opacity: 1;
 }
 .player-list.reordering .seat-handle {
   cursor: grabbing;
@@ -2387,5 +2400,73 @@ footer span {
   }
   .board .card .card-front > b {
     font-size: clamp(20px, 55cqw, 34px);
+  }
+}
+
+/* In table view, the lower corners hold the timer and hand controls. */
+.host-app.table-focus .table-center {
+  inset: 32% 12% auto;
+}
+.host-app.table-focus .table-center .stage-pill {
+  margin: 0 0 8px;
+}
+.host-app.table-focus .table-center .board {
+  gap: 0.6cqw;
+  margin: 0;
+}
+.host-app.table-focus .table-center .card {
+  width: clamp(38px, 12.5cqw, 175px);
+}
+.host-app.table-focus .table-center .winner-result {
+  margin-top: 12px;
+}
+.host-app.table-focus .poker-table .blind-table-strip {
+  left: 3.5%;
+  bottom: 1%;
+  transform: none;
+  max-width: 32%;
+  justify-content: flex-start;
+  font-size: 13px;
+}
+.host-app.table-focus .blind-strip-values strong {
+  font-size: 14px;
+}
+.host-app.table-focus .blind-strip-time strong {
+  font-size: 16px;
+}
+.host-app.table-focus .blind-strip-toggle {
+  font-size: 14px;
+}
+.host-app.table-focus .poker-table .controls {
+  position: absolute;
+  right: 3.5%;
+  bottom: 1%;
+  z-index: 5;
+  width: auto;
+  margin: 0;
+}
+.host-app.table-focus .control-buttons {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.host-app.table-focus .control-buttons button {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 13px;
+}
+
+@media (min-width: 1100px) {
+  .host-app.table-focus .seat {
+    left: var(--wide-seat-x);
+    top: var(--wide-seat-y);
+  }
+  .host-app.table-focus .seat-cards {
+    left: calc(50% + var(--wide-card-x));
+    top: calc(50% + var(--wide-card-y));
+  }
+  .host-app.table-focus .seat-cards.revealed-hand .card.small {
+    width: 7cqw;
   }
 }
