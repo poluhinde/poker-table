@@ -89,9 +89,8 @@
     margin: 0;
     padding-right: 0;
   }
-  .host-app:not(.table-focus) > .topbar,
   .host-app:not(.table-focus) > footer {
-    margin-right: 24px;
+    display: none;
   }
   .host-app .host-layout {
     align-items: start;
@@ -900,17 +899,12 @@ h2 {
   padding-left: 30px;
 }
 .join-panel {
-  text-align: center;
-  padding: 9px 0 24px;
+  padding: 9px 0 16px;
   border-bottom: 1px solid var(--line);
 }
-.join-panel h2 {
-  font-family: Georgia;
-  font-size: 25px;
-  margin-top: 9px;
-}
-.join-panel p {
-  font-size: 12px;
+.host-app .join-panel .host-share-button {
+  width: 100%;
+  justify-content: space-between;
 }
 .qr-wrap {
   display: inline-flex;
@@ -924,18 +918,10 @@ h2 {
   display: block;
   border-radius: 6px;
 }
-.local-address {
-  font-size: 12px;
-  color: #c9d3c4;
-  font-family: Consolas, monospace;
-}
 .tiny {
   font-size: 11px !important;
   color: #7f9687;
   line-height: 1.65;
-}
-.join-panel .tiny {
-  margin: 12px 0 0;
 }
 .players-panel {
   padding-top: 24px;
@@ -1031,8 +1017,6 @@ h2 {
   padding: 0;
   margin: 16px 0;
   list-style: none;
-  max-height: 350px;
-  overflow: auto;
 }
 .player-list li {
   display: flex;
@@ -1666,18 +1650,12 @@ footer span {
     grid-template-columns: 1fr;
   }
   .join-panel {
-    padding: 22px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
+    padding: 0 0 18px;
+    border-bottom: 1px solid var(--line);
   }
   .qr-wrap img {
     width: 130px;
     height: 130px;
-  }
-  .join-panel p {
-    max-width: 280px;
-    margin-left: auto;
-    margin-right: auto;
   }
   .players-panel {
     padding-top: 0;
@@ -1907,21 +1885,6 @@ footer span {
 }
 
 /* Compact host chrome; player screens keep their own sizing. */
-.host-app .topbar {
-  height: 56px;
-}
-.host-app .brand {
-  font-size: 19px;
-  gap: 9px;
-}
-.host-app .brand-mark {
-  font-size: 26px;
-}
-.host-app .brand small {
-  font-size: 7px;
-  letter-spacing: 2px;
-  margin-top: 2px;
-}
 .host-app .role-tag {
   padding: 6px 9px;
 }
@@ -1944,6 +1907,11 @@ footer span {
   .host-app:not(.table-focus) .host-layout {
     grid-template-columns: minmax(0, 1fr) 337px;
     column-gap: 16px;
+    padding-bottom: 0;
+  }
+  .host-app:not(.table-focus) .game-panel {
+    width: min(100%, calc((100dvh - 210px) * 1.45));
+    justify-self: center;
   }
   .host-app:not(.table-focus) .sidebar {
     padding-left: 15px;
@@ -1957,8 +1925,24 @@ footer span {
     grid-template-columns: minmax(0, 1fr) 277px;
     column-gap: 10px;
   }
+  .host-app:not(.table-focus) .game-panel {
+    width: min(100%, calc((100dvh - 300px) * 1.45));
+  }
   .host-app:not(.table-focus) .sidebar {
     padding-left: 10px;
+  }
+}
+@media (min-width: 801px) and (max-height: 700px) {
+  .host-app:not(.table-focus) .game-panel {
+    width: min(100%, calc((100dvh - 265px) * 1.45));
+  }
+}
+@media (min-width: 801px) and (max-width: 1100px) and (max-height: 700px) {
+  .host-app:not(.table-focus) .game-panel {
+    width: min(100%, calc((100dvh - 350px) * 1.45));
+  }
+  .host-app:not(.table-focus) .poker-table .table-center {
+    top: 25%;
   }
 }
 .host-app .sidebar .table-actions {
@@ -1984,9 +1968,6 @@ footer span {
   }
 }
 @media (max-width: 480px) {
-  .host-app .topbar {
-    height: 52px;
-  }
   .host-app .section-heading h1 {
     font-size: 23px;
   }
@@ -2128,7 +2109,6 @@ footer span {
   max-width: none;
   padding: 0 20px 12px;
 }
-.table-focus > .topbar,
 .table-focus > footer,
 .table-focus .sidebar,
 .table-focus .section-heading > div:first-child,
@@ -2247,6 +2227,9 @@ footer span {
 .host-app .table-center {
   inset: 33% 26% auto;
   justify-content: flex-start;
+}
+.host-app:not(.table-focus) .table-center {
+  top: 30%;
 }
 .host-app .table-center .board {
   gap: 0.6cqw;

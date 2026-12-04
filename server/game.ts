@@ -46,7 +46,6 @@ export interface State {
   dealerId: string | null;
   dealerPending: boolean;
   hostKey: string;
-  hostCode?: string;
   players: Player[];
   blinds: BlindClock;
   handBlinds: BlindLevel | null;
@@ -57,8 +56,8 @@ export const secret = () => randomBytes(32).toString('hex');
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const normalizeCode = (s: string) => s.toUpperCase().replace(/[-\s]/g, '');
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function newCode(length = 10) {
-  return Array.from({ length }, () => alphabet[randomInt(alphabet.length)]).join('');
+function newCode() {
+  return Array.from({ length: 10 }, () => alphabet[randomInt(alphabet.length)]).join('');
 }
 export function shuffledDeck(): Card[] {
   const cards = ['S', 'H', 'D', 'C'].flatMap((s) =>
@@ -96,11 +95,9 @@ export class Game {
     private readonly chooseDealer: (count: number) => number = (count) => randomInt(count),
     private readonly now: () => number = Date.now,
   ) {
-    this.state = existsSync(file) ? this.load() : initial();
-    if (!this.state.hostCode) {
-      this.state.hostCode = newCode(5);
-      this.save();
-    }
+    const saved = existsSync(file);
+    this.state = saved ? this.load() : initial();
+    if (!saved) this.save();
     this.tick();
   }
   private load(): State {
@@ -175,8 +172,6 @@ export class Game {
     )
       bad();
     if (
-      (value.hostCode !== undefined &&
-        (typeof value.hostCode !== 'string' || !/^[A-HJ-NP-Z2-9]{5}$/.test(value.hostCode))) ||
       typeof value.dealerPending !== 'boolean' ||
       (value.dealerPending && value.dealerId === null)
     )
@@ -248,6 +243,7 @@ export class Game {
       !all.every((c) => typeof c === 'string' && /^(2|3|4|5|6|7|8|9|10|J|Q|K|A)[SHDC]$/.test(c))
     )
       bad();
+    delete (value as State & { hostCode?: string }).hostCode;
     return value;
   }
   save() {

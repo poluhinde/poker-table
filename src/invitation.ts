@@ -4,3 +4,9 @@ export function invitationLink(base: string, credential: string) {
   url.hash = new URLSearchParams({ invite: credential }).toString();
   return url.toString();
 }
+
+export function hostEntryLink(base: string, port = 3333) {
+  const url = new URL('/', base);
+  url.port = String(port);
+  return url.toString();
+}

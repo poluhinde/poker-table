@@ -3,17 +3,19 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import { buildApp } from '../server/app';
+import { createHostEntry } from '../server/hostEntry';
 import type { TableView, Result } from '../shared/types';
 const cleanup: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   for (const close of cleanup.reverse()) await close();
   cleanup.length = 0;
 });
-async function setup() {
+async function setup(hostPort?: number) {
   mkdirSync('work', { recursive: true });
   const instance = await buildApp({
     file: resolve(mkdtempSync(resolve('work/test-server-')), 'table.json'),
     staticDir: resolve('dist'),
+    hostPort,
     quiet: true,
   });
   await instance.app.listen({ port: 0, host: '127.0.0.1' });
@@ -271,33 +273,27 @@ describe('Multiple host devices', () => {
   });
 });
 
-describe('Short host link', () => {
-  it('opens the host from a five-character code, ignores case and keeps the code after restart', async () => {
-    const x = await setup();
-    const code = x.game.state.hostCode!;
-    expect(code).toMatch(/^[A-HJ-NP-Z2-9]{5}$/);
+describe('Host entry port', () => {
+  it('opens the host with no code and advertises the dedicated port', async () => {
+    const x = await setup(3333);
     const info = await x.app.inject({
       url: '/api/host-info',
       headers: { authorization: 'Bearer ' + x.game.state.hostKey },
     });
-    expect(info.json().hostPath).toBe('/h/' + code);
-    for (const value of [code, code.toLowerCase()]) {
-      const response = await x.app.inject('/h/' + value);
-      expect(response.statusCode).toBe(302);
-      expect(response.headers.location).toBe('/host#' + x.game.state.hostKey);
-    }
-    expect((await x.app.inject('/h/00000')).statusCode).toBe(404);
-    const { Game } = await import('../server/game');
-    expect(new Game(x.game.file).state.hostCode).toBe(code);
-    x.game.command({ action: 'newGame', revision: x.game.state.revision });
-    expect(x.game.state.hostCode).toBe(code);
-    const { writeFileSync } = await import('node:fs');
-    const legacy = { ...x.game.state };
-    delete legacy.hostCode;
-    writeFileSync(x.game.file, JSON.stringify(legacy));
-    const migrated = new Game(x.game.file);
-    expect(migrated.state.hostCode).toMatch(/^[A-HJ-NP-Z2-9]{5}$/);
-    expect(migrated.state.hostKey).toBe(legacy.hostKey);
-    expect(new Game(x.game.file).state.hostCode).toBe(migrated.state.hostCode);
+    expect(info.json().hostPort).toBe(3333);
+    expect((await x.app.inject('/h/ABCDE')).statusCode).toBe(404);
+
+    const entry = createHostEntry(
+      (x.app.server.address() as { port: number }).port,
+      x.game.state.hostKey,
+    );
+    await new Promise<void>((done) => entry.listen(0, '127.0.0.1', done));
+    cleanup.push(() => new Promise<void>((done) => entry.close(() => done())));
+    const entryPort = (entry.address() as { port: number }).port;
+    const entryUrl = `http://127.0.0.1:${entryPort}/`;
+    const response = await fetch(entryUrl, { redirect: 'manual' });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(x.url + '/host#' + x.game.state.hostKey);
+    expect((await fetch(entryUrl + 'other')).status).toBe(404);
   });
 });

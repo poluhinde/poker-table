@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { invitationLink } from './invitation';
+import { hostEntryLink, invitationLink } from './invitation';
 
 export function InvitationDialog({
   invitation,
-  hostKey,
-  hostPath,
+  host,
+  hostPort,
   addresses,
   networkReady,
   addressIndex,
@@ -14,8 +14,8 @@ export function InvitationDialog({
   onReset,
 }: {
   invitation?: { name: string; invitation: string; code?: string };
-  hostKey?: string;
-  hostPath?: string;
+  host?: boolean;
+  hostPort?: number;
   addresses: { url: string }[];
   networkReady: boolean;
   addressIndex: number;
@@ -23,10 +23,11 @@ export function InvitationDialog({
   onClose: () => void;
   onReset?: () => void;
 }) {
-  const base = (addresses[addressIndex] ?? addresses[0])?.url ?? location.origin;
-  const isHost = hostKey !== undefined;
+  const isHost = host === true;
+  const base =
+    (isHost ? addresses[0] : (addresses[addressIndex] ?? addresses[0]))?.url ?? location.origin;
   const link = isHost
-    ? new URL(hostPath ?? '/host#' + hostKey, base).href
+    ? hostEntryLink(base, hostPort)
     : invitationLink(base, invitation!.invitation);
   const title = isHost ? 'Ведущий на другом устройстве' : invitation!.name;
   const [qr, setQr] = useState<{ link: string; image: string } | null>(null);
@@ -128,7 +129,7 @@ export function InvitationDialog({
             ? 'Отсканируйте QR-код планшетом или откройте ссылку — панель ведущего откроется сразу. Подключите планшет к той же Wi-Fi сети, что и ноутбук.'
             : 'Отсканируйте QR-код или откройте ссылку — вход на ваше место произойдёт автоматически.'}
         </p>
-        {addresses.length > 1 && (
+        {!isHost && addresses.length > 1 && (
           <select
             aria-label="Сеть для персонального приглашения"
             value={addressIndex}
@@ -164,7 +165,7 @@ export function InvitationDialog({
           className="invite-link"
           value={networkReady ? link : ''}
           readOnly
-          rows={3}
+          rows={isHost ? 1 : 3}
           onFocus={(e) => e.currentTarget.select()}
         />
         <button className="primary wide" onClick={copyLink} disabled={!networkReady}>

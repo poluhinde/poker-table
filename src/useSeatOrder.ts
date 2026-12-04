@@ -103,11 +103,20 @@ export function useSeatOrder(
     const active = drag.current,
       list = listRef.current;
     if (!active || !list) return;
-    const bounds = list.getBoundingClientRect();
-    const before = list.scrollTop;
-    if (active.y < bounds.top + 28) list.scrollTop -= 7;
-    else if (active.y > bounds.bottom - 28) list.scrollTop += 7;
-    if (before !== list.scrollTop) moveAt(active.y);
+    const sidebar = list.closest<HTMLElement>('.sidebar');
+    const scroller =
+      sidebar && sidebar.scrollHeight > sidebar.clientHeight
+        ? sidebar
+        : document.scrollingElement;
+    if (!scroller) return;
+    const bounds =
+      scroller === document.scrollingElement
+        ? { top: 0, bottom: window.innerHeight }
+        : scroller.getBoundingClientRect();
+    const before = scroller.scrollTop;
+    if (active.y < bounds.top + 28) scroller.scrollTop -= 7;
+    else if (active.y > bounds.bottom - 28) scroller.scrollTop += 7;
+    if (before !== scroller.scrollTop) moveAt(active.y);
     frame.current = requestAnimationFrame(autoScroll);
   }
   function startDrag(event: PointerEvent<HTMLButtonElement>, id: string) {

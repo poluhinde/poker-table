@@ -10,6 +10,7 @@ export async function buildApp(options: {
   file: string;
   staticDir?: string;
   port?: number;
+  hostPort?: number;
   quiet?: boolean;
 }) {
   const game = new Game(options.file);
@@ -75,14 +76,6 @@ export async function buildApp(options: {
     },
   );
   app.get('/api/health', async () => ({ ok: true }));
-  app.get<{ Params: { code: string } }>('/h/:code', async (req, reply) => {
-    if (req.params.code.toUpperCase() !== game.state.hostCode)
-      return reply
-        .code(404)
-        .type('text/plain; charset=utf-8')
-        .send('Неверный код ведущего. Проверьте ссылку на ноутбуке.');
-    return reply.redirect('/host#' + game.state.hostKey);
-  });
   app.get('/api/host-info', async (req, reply) => {
     if (!host(bearer(req.headers.authorization)))
       return reply.code(401).send({ error: 'Нет доступа' });
@@ -97,7 +90,7 @@ export async function buildApp(options: {
     interfaces.sort((a, b) => Number(virtual.test(a.name)) - Number(virtual.test(b.name)));
     const ips = interfaces.map((v) => v.ip);
     const addresses = [...new Set(ips)].map((ip) => ({ url: 'http://' + ip + ':' + port }));
-    return { addresses, hostPath: '/h/' + game.state.hostCode };
+    return { addresses, hostPort: options.hostPort };
   });
   const online = () =>
     new Set(

@@ -162,7 +162,7 @@ function App() {
     title: string;
     description: string;
   } | null>(null);
-  const [hostPath, setHostPath] = useState<string>();
+  const [hostPort, setHostPort] = useState<number>();
   const [newGamePreset, setNewGamePreset] = useState('');
   const [playerPresetName, setPlayerPresetName] = useState('');
   const [playerPresetId, setPlayerPresetId] = useState('');
@@ -232,7 +232,7 @@ function App() {
           .then((r) => r.json())
           .then((v) => {
             if (v.addresses) setAddresses(v.addresses);
-            if (v.hostPath) setHostPath(v.hostPath);
+            if (v.hostPort) setHostPort(v.hostPort);
             setNetworkReady(true);
           })
           .catch(() => {
@@ -357,8 +357,7 @@ function App() {
     winners = table?.players.filter((p) => visibleWinnerIds?.includes(p.id)) ?? [],
     winnerLabel = `${winners.length > 1 ? 'Победители' : 'Победитель'}: ${winners.map((p) => p.name).join(', ')}. Комбинация: ${table?.winningCombination ?? ''}.`,
     canAct = connected && !busy && !seats.dragging,
-    stage = table?.stage ?? 'waiting',
-    chosen = addresses[addressIndex] ?? addresses[0];
+    stage = table?.stage ?? 'waiting';
   const board = () => (
     <div className="board">
       {Array.from({ length: 5 }, (_, i) => (
@@ -447,7 +446,7 @@ function App() {
         (isHost && table && tableFocus ? ' table-focus' : '')
       }
     >
-      {(isHost || !table) && (
+      {!isHost && !table && (
         <header className="topbar">
           <a className="brand" href="/">
             <span className="brand-mark">♠</span>
@@ -460,17 +459,6 @@ function App() {
               <i />
               {connected ? 'На связи' : token ? 'Подключение…' : 'Локальный стол'}
             </span>
-            {isHost && (
-              <button
-                className="role-tag host-share-button"
-                onClick={() => setHostShare(true)}
-                disabled={!table}
-                title="QR-код и ссылка для входа ведущего с другого устройства"
-                aria-haspopup="dialog"
-              >
-                ВЕДУЩИЙ
-              </button>
-            )}
           </div>
         </header>
       )}
@@ -706,41 +694,16 @@ function App() {
             </div>
           </section>
           <aside className="sidebar">
-            <section className="join-panel">
-              <div className="eyebrow">ПРИГЛАСИТЕ КОМПАНИЮ</div>
-              <h2>Все в одной сети</h2>
-              <p>
-                Подключите устройства к одной сети. У каждого игрока — свой QR-код и ссылка в списке
-                ниже.
-              </p>
-              {chosen ? (
-                <>
-                  {addresses.length > 1 ? (
-                    <select
-                      aria-label="Адрес сети для игроков"
-                      value={addressIndex}
-                      onChange={(e) => setAddressIndex(Number(e.target.value))}
-                    >
-                      {addresses.map((a, i) => (
-                        <option key={a.url} value={i}>
-                          {a.url}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <div className="local-address">{chosen.url}</div>
-                  )}
-                  <p className="tiny">
-                    Нажмите «QR» рядом с именем, чтобы пригласить игрока без ввода кода.
-                    {addresses.length > 1 ? ' Выберите адрес вашей Wi-Fi сети.' : ''}
-                  </p>
-                </>
-              ) : (
-                <p className="tiny">
-                  Нет адреса сети. Подключите ноутбук к Wi-Fi и обновите страницу.
-                </p>
-              )}
-            </section>
+            <div className="join-panel">
+              <button
+                className="role-tag host-share-button"
+                onClick={() => setHostShare(true)}
+                title="QR-код и ссылка для входа ведущего с другого устройства"
+                aria-haspopup="dialog"
+              >
+                ВЕДУЩИЙ <span aria-hidden="true">↗</span>
+              </button>
+            </div>
             <section className="players-panel">
               <div className="players-heading">
                 <h2>Игроки</h2>
@@ -1094,8 +1057,8 @@ function App() {
       )}
       {isHost && table && hostShare && (
         <InvitationDialog
-          hostKey={token}
-          hostPath={hostPath}
+          host
+          hostPort={hostPort}
           addresses={addresses}
           networkReady={networkReady}
           addressIndex={addressIndex}
