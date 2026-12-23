@@ -1300,6 +1300,8 @@ footer span {
   padding-top: 8px;
 }
 .player-app .hand-cards {
+  position: relative;
+  top: 14px;
   margin-top: 14px;
 }
 .player-blind-strip {
@@ -1412,10 +1414,12 @@ footer span {
   display: block;
   margin: 9px auto;
 }
-.player-layout > .reveal-cards-button {
-  display: block;
-  margin: 11px auto 0;
+.player-card-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
+.player-card-actions:not(:empty) { margin-top: 11px; }
 .participants {
   display: flex;
   flex-wrap: wrap;
@@ -2464,3 +2468,27 @@ footer span {
 .players-heading .player-blind-strip { width: auto; margin: 0; padding: 0; border: 0; flex-wrap: wrap; justify-content: flex-end; }
 .player-board .controls { margin-top: 16px; padding: 0; border: 0; background: none; justify-content: center; }
 .player-board .control-buttons { justify-content: center; }
+
+.hand-cards:not(:disabled):active { transform: none; }
+.hand-cards .card { position: relative; isolation: isolate; }
+.hand-cards .card-inner { z-index: 0; }
+.peek-corner, .peek-slice { position: absolute; top: 0; left: 0; z-index: 1; }
+.peek-corner {
+  width: 100%; height: 33.333333%; touch-action: none; cursor: grab; z-index: 3;
+}
+.peek-slice {
+  inset: 0; border-radius: 7px; overflow: hidden; background: ivory; pointer-events: none;
+  clip-path: polygon(0 0, var(--cut) 0, 0 var(--cut));
+}
+.peek-slice img { width: 100%; height: 100%; object-fit: fill; display: block; }
+.peek-slice i {
+  position: absolute; top: 0; left: 0; width: var(--cut); height: var(--cut);
+  background: linear-gradient(135deg, transparent 38%, #0004 40%, #d2c49c 42%, #fff6d8 49%, #958862 50%, transparent 51%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .peek-slice { animation: lift-corner 120ms ease-out; }
+  @keyframes lift-corner {
+    from { clip-path: polygon(0 0, 2px 0, 0 2px); }
+  }
+}

@@ -42,12 +42,53 @@ function redeemInvitation() {
   });
 }
 const symbols: Record<string, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const initialPeekDistance = 22;
+function PeekCorner({ value }: { value: string }) {
+  const [distance, setDistance] = useState(0);
+  const start = useRef<{ x: number; y: number; width: number; id: number } | null>(null);
+  function close() {
+    start.current = null;
+    setDistance(0);
+  }
+  useEffect(() => {
+    window.addEventListener('blur', close);
+    document.addEventListener('visibilitychange', close);
+    return () => {
+      window.removeEventListener('blur', close);
+      document.removeEventListener('visibilitychange', close);
+    };
+  }, []);
+  return <>
+    {distance > 0 && <span className="peek-slice" aria-hidden="true"
+      style={{ '--cut': distance + 'px' } as React.CSSProperties}>
+      <img src={cardFace(value)} alt="" draggable={false} />
+      <i />
+    </span>}
+    <span className="peek-corner" title="Потяните угол вниз и вправо"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        if (!e.isPrimary || e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDistance(initialPeekDistance);
+        start.current = { x: e.clientX, y: e.clientY, width: e.currentTarget.parentElement!.offsetWidth, id: e.pointerId };
+      }}
+      onPointerMove={(e) => {
+        const drag = start.current;
+        if (!drag || drag.id !== e.pointerId) return;
+        setDistance(Math.min(drag.width * 0.94, Math.max(initialPeekDistance, initialPeekDistance + (e.clientX - drag.x + e.clientY - drag.y) * 0.52)));
+      }}
+      onPointerUp={close} onPointerCancel={close} onLostPointerCapture={close}
+    />
+  </>;
+}
 function Card({
   value,
   open = true,
   animate = false,
   index = 0,
   small = false,
+  peek = false,
   boardSlot = false,
   winning = false,
 }: {
@@ -56,6 +97,7 @@ function Card({
   animate?: boolean;
   index?: number;
   small?: boolean;
+  peek?: boolean;
   boardSlot?: boolean;
   winning?: boolean;
 }) {
@@ -90,6 +132,7 @@ function Card({
           </div>
         )}
       </div>
+      {peek && value && !open && <PeekCorner value={value} />}
     </div>
   );
 }
@@ -341,6 +384,20 @@ function App() {
     isHost && connected && !busy && table?.stage === 'waiting',
     (order, revision, done) => command('reorder', { order, revision }, done),
   );
+  const peekMemoryKey = 'poker.viewedHand.' + (table?.selfId ?? '');
+  const [viewedHand, setViewedHand] = useState('');
+  function showFullHand() {
+    if (!table || !connected || !table.cards?.length) return;
+    const hand = String(table.hand);
+    sessionStorage.setItem(peekMemoryKey, hand);
+    setViewedHand(hand);
+    setHolding(true);
+  }
+  useEffect(() => {
+    if (!table?.selfId) return;
+    if (table.stage === 'waiting') sessionStorage.removeItem(peekMemoryKey);
+    setViewedHand(sessionStorage.getItem(peekMemoryKey) ?? '');
+  }, [peekMemoryKey, table?.selfId, table?.stage]);
   const self = table?.players.find((p) => p.id === table.selfId),
     activeSeats = seats.players.filter((p) => !p.eliminated),
     activePlayers = table?.players.filter((p) => !p.eliminated) ?? [],
@@ -959,24 +1016,6 @@ function App() {
       ) : (
         <main className="player-layout">
           <section className="personal-hand">
-            {self?.inHand && (
-              <button
-                className="secondary"
-                disabled={!connected || busy}
-                onClick={() => {
-                  setBusy(true);
-                  socketRef.current
-                    ?.timeout(6000)
-                    .emit('fold', table.hand, (err: Error | null, result: Result) => {
-                      setBusy(false);
-                      if (err || !result?.ok)
-                        setError(result?.error ?? 'Не удалось сбросить карты');
-                    });
-                }}
-              >
-                Слить
-              </button>
-            )}
             {self?.folded && <p>Вы сбросили карты</p>}
             <button
               type="button"
@@ -991,7 +1030,7 @@ function App() {
               onPointerDown={(e) => {
                 if (e.button !== 0 || !e.isPrimary) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
-                setHolding(true);
+                showFullHand();
               }}
               onPointerUp={() => setHolding(false)}
               onPointerCancel={() => setHolding(false)}
@@ -999,7 +1038,7 @@ function App() {
               onKeyDown={(e) => {
                 if (e.key === ' ' || e.key === 'Enter') {
                   e.preventDefault();
-                  setHolding(true);
+                  showFullHand();
                 }
               }}
               onKeyUp={() => setHolding(false)}
@@ -1009,6 +1048,7 @@ function App() {
                 <Card
                   key={i}
                   value={table.cards?.[i]}
+                  peek={connected && !!self?.inHand && viewedHand !== String(table.hand)}
                   open={!!self?.shownCards || (holding && connected)}
                   animate
                   index={i}
@@ -1033,22 +1073,42 @@ function App() {
               </p>
             )}
           </section>
-          {stage !== 'waiting' && !self?.folded && !!table.cards?.length && (
-            <button
-              className="secondary reveal-cards-button"
-              disabled={!connected || busy || !!self?.shownCards}
-              onClick={() =>
-                setConfirm({
-                  action: 'showCards',
-                  hand: table.hand,
-                  title: 'Открыть карты всем?',
-                  description: 'Ваши карты увидят ведущий и остальные игроки до конца раздачи.',
-                })
-              }
-            >
-              {self?.shownCards ? 'Карты открыты' : 'Открыть карты всем'}
-            </button>
-          )}
+          <div className="player-card-actions">
+            {self?.inHand && (
+              <button
+                className="secondary"
+                disabled={!connected || busy}
+                onClick={() => {
+                  setBusy(true);
+                  socketRef.current
+                    ?.timeout(6000)
+                    .emit('fold', table.hand, (err: Error | null, result: Result) => {
+                      setBusy(false);
+                      if (err || !result?.ok)
+                        setError(result?.error ?? 'Не удалось сбросить карты');
+                    });
+                }}
+              >
+                Слить
+              </button>
+            )}
+            {stage !== 'waiting' && !self?.folded && !!table.cards?.length && (
+              <button
+                className="secondary"
+                disabled={!connected || busy || !!self?.shownCards}
+                onClick={() =>
+                  setConfirm({
+                    action: 'showCards',
+                    hand: table.hand,
+                    title: 'Открыть карты всем?',
+                    description: 'Ваши карты увидят ведущий и остальные игроки до конца раздачи.',
+                  })
+                }
+              >
+                {self?.shownCards ? 'Карты открыты' : 'Открыть карты всем'}
+              </button>
+            )}
+          </div>
         </main>
       )}
       {isHost && table && hostShare && (

@@ -109,6 +109,8 @@ export function BlindControls({
   const pending =
     !!table.handBlinds && (current.small !== scheduled.small || current.big !== scheduled.big);
   const next = pending ? scheduled : b.levels[b.level + 1];
+  const showUpcoming = pending && !send;
+  const displayed = showUpcoming ? scheduled : current;
   const finished = !b.running && b.remainingMs === 0;
   const changed =
     draft.enabled !== b.enabled ||
@@ -171,7 +173,7 @@ export function BlindControls({
                   {table.handBlinds ? 'Блайнды этой раздачи' : 'Малый / большой блайнд'}
                 </span>
                 <strong className="blind-amount">
-                  {amount(current.small)} / {amount(current.big)}
+                  {amount(displayed.small)} / {amount(displayed.big)}
                 </strong>
               </div>
               <div className="blind-countdown">
@@ -591,6 +593,8 @@ function TableBlindClock({
   const scheduled = b.levels[b.level];
   const current = table.handBlinds ?? scheduled;
   const pending = current.small !== scheduled.small || current.big !== scheduled.big;
+  const showUpcoming = pending && !send;
+  const displayed = showUpcoming ? scheduled : current;
   const finished = !b.running && b.remainingMs === 0;
   return (
     <section
@@ -602,11 +606,11 @@ function TableBlindClock({
     >
       <span
         className="blind-strip-values"
-        title={table.handBlinds ? 'Блайнды этой раздачи' : 'Малый / большой блайнд'}
+        title={showUpcoming ? 'Блайнды следующей раздачи' : table.handBlinds ? 'Блайнды этой раздачи' : 'Малый / большой блайнд'}
       >
-        Блайнды{' '}
+        {showUpcoming ? 'Со следующей раздачи:' : 'Блайнды'}{' '}
         <strong>
-          {amount(current.small)} / {amount(current.big)}
+          {amount(displayed.small)} / {amount(displayed.big)}
         </strong>
       </span>
       <span
@@ -644,7 +648,7 @@ function TableBlindClock({
           {b.running ? 'Ⅱ' : '▶'}
         </button>
       )}
-      {pending && (
+      {pending && !showUpcoming && (
         <span className="blind-strip-pending" role="status">
           Со следующей раздачи: {amount(scheduled.small)} / {amount(scheduled.big)}
         </span>
