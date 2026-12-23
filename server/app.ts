@@ -156,8 +156,15 @@ export async function buildApp(options: {
     });
     socket.on('command', (cmd: Command, ack: (result: Result) => void) => {
       if (typeof ack !== 'function') return;
-      if (socket.data.role !== 'host' || !host(socket.data.token))
+      const handAction = ['deal', 'advance', 'finish'].includes(cmd?.action);
+      const delegated = game.state.dealerControls && game.state.dealerId !== null;
+      if (socket.data.role === 'player' && handAction && delegated) {
+        const player = game.playerByToken(socket.data.token);
+        if (!player || player.id !== game.state.dealerId)
+          return ack({ ok: false, error: 'Раздачей управляет дилер' });
+      } else if (socket.data.role !== 'host' || !host(socket.data.token)) {
         return ack({ ok: false, error: 'Действие доступно только ведущему' });
+      }
       try {
         if (game.tick()) broadcast();
         const result = game.command(cmd);

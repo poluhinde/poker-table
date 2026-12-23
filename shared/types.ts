@@ -49,6 +49,7 @@ export interface TableView {
   winningCombination?: string;
   winningCards?: Record<string, Card[]>;
   dealerId: string | null;
+  dealerControls: boolean;
   dealerPending: boolean;
   blinds: BlindClock;
   handBlinds: BlindLevel | null;
@@ -76,6 +77,7 @@ export type Action =
   | 'eliminate'
   | 'rebuy'
   | 'rebuyRemove'
+  | 'setDealerControls'
   | 'setDealer'
   | 'recode'
   | 'deal'
@@ -88,6 +90,7 @@ export type Action =
   | 'close';
 export interface Command {
   action: Action;
+  enabled?: boolean;
   revision: number;
   name?: string;
   playerId?: string;

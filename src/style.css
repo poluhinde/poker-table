@@ -2114,8 +2114,7 @@ footer span {
 .table-focus .section-heading > div:first-child,
 .table-focus .footnote,
 .table-focus .table-wordmark,
-.table-focus .table-caption,
-.table-focus .controls > div:first-child {
+.table-focus .table-caption {
   display: none;
 }
 .host-app.table-focus .host-layout {
@@ -2453,3 +2452,15 @@ footer span {
     width: 7cqw;
   }
 }
+
+.dealer-control-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  text-align: left;
+}
+.dealer-control-option input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
+.players-heading .player-blind-strip { width: auto; margin: 0; padding: 0; border: 0; flex-wrap: wrap; justify-content: flex-end; }
+.player-board .controls { margin-top: 16px; padding: 0; border: 0; background: none; justify-content: center; }
+.player-board .control-buttons { justify-content: center; }

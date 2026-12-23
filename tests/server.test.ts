@@ -297,3 +297,30 @@ describe('Host entry port', () => {
     expect((await fetch(entryUrl + 'other')).status).toBe(404);
   });
 });
+
+it('transfers hand controls with the dealer chip and restores host control mid-hand', async () => {
+  const x = await setup();
+  const host = (await connect(x.url, 'host', x.game.state.hostKey)).socket;
+  const act = (socket: Socket, action: string, extra = {}) =>
+    send(socket, { action, revision: x.game.state.revision, ...extra });
+  const players = [];
+  for (const name of ['A', 'B']) {
+    const added = await act(host, 'add', { name });
+    const session = x.game.login(added.code!);
+    players.push((await connect(x.url, 'player', session.token)).socket);
+  }
+  await act(host, 'deal');
+  const index = x.game.state.players.findIndex(p => p.id === x.game.state.dealerId);
+  const dealer = players[index], next = players[1-index];
+  expect((await act(host, 'setDealerControls', { enabled: true })).ok).toBe(true);
+  expect((await act(next, 'advance')).ok).toBe(false);
+  expect((await act(host, 'advance')).ok).toBe(true);
+  expect((await act(dealer, 'advance')).ok).toBe(true);
+  expect((await act(dealer, 'finish')).ok).toBe(true);
+  expect((await act(dealer, 'deal')).ok).toBe(false);
+  expect((await act(next, 'deal')).ok).toBe(true);
+  expect((await act(next, 'setDealerControls', { enabled: false })).ok).toBe(false);
+  expect((await act(host, 'setDealerControls', { enabled: false })).ok).toBe(true);
+  expect((await act(next, 'advance')).ok).toBe(false);
+  expect((await act(host, 'advance')).ok).toBe(true);
+});

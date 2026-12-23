@@ -227,6 +227,7 @@ describe('Identity, privacy and persistence', () => {
         'serverNow',
         'cards',
         'dealerId',
+        'dealerControls',
         'dealerPending',
         'hand',
         'players',

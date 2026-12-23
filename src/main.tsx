@@ -386,18 +386,14 @@ function App() {
             : 'Общие карты открывает ведущий'}
     </div>
   );
-  const handControls = () => (
+  const delegated = !!table?.dealerControls && !!table.dealerId;
+  const managesHand = isHost || (delegated && table?.selfId === table?.dealerId);
+  useEffect(() => {
+    if (!managesHand || stage === 'waiting')
+      setConfirm((current) => current?.action === 'finish' ? null : current);
+  }, [managesHand, stage]);
+  const handControls = () => managesHand && (
     <div className="controls">
-      <div>
-        <span className="eyebrow">УПРАВЛЕНИЕ РАЗДАЧЕЙ</span>
-        <p>
-          {stage === 'waiting'
-            ? 'Добавьте минимум двух игроков и раздайте карты.'
-            : stage === 'river'
-              ? 'Обсудите результат и завершите раздачу.'
-              : 'Ставки и решения остаются за вашим столом.'}
-        </p>
-      </div>
       <div className="control-buttons">
         {stage === 'waiting' ? (
           <button
@@ -694,6 +690,7 @@ function App() {
             </div>
           </section>
           <aside className="sidebar">
+
             <div className="join-panel">
               <button
                 className="role-tag host-share-button"
@@ -1025,12 +1022,11 @@ function App() {
           <section className="player-board">
             <div className="players-heading">
               <h2>На столе</h2>
-              <span>
-                {STAGES[stage]} · {table.board.length} / 5
-              </span>
+            <BlindTimer table={table} connected={connected} canAct={false} />
             </div>
             {board()}
-            <BlindTimer table={table} connected={connected} canAct={false} />
+            {handControls()}
+
             {!!winners.length && (
               <p className="winner-result" aria-live="polite">
                 {winnerLabel}
@@ -1058,6 +1054,13 @@ function App() {
       {isHost && table && hostShare && (
         <InvitationDialog
           host
+          hostSettings={(
+            <label className="dealer-control-option">
+              <input type="checkbox" checked={table.dealerControls} disabled={!canAct}
+                onChange={(e) => command('setDealerControls', { enabled: e.target.checked })} />
+              Управление раздачей у дилера
+            </label>
+          )}
           hostPort={hostPort}
           addresses={addresses}
           networkReady={networkReady}

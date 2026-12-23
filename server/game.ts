@@ -44,6 +44,7 @@ export interface State {
   deck: Card[];
   burned: Card[];
   dealerId: string | null;
+  dealerControls: boolean;
   dealerPending: boolean;
   hostKey: string;
   players: Player[];
@@ -79,6 +80,7 @@ function initial(): State {
     deck: [],
     burned: [],
     dealerId: null,
+    dealerControls: true,
     dealerPending: false,
     hostKey: secret(),
     players: [],
@@ -113,6 +115,7 @@ export class Game {
         'Файл состояния повреждён. Сохраните его копию и восстановите корректный файл.',
       );
     // Existing saved tables have a current dealer, not a preselected next dealer.
+    value.dealerControls ??= true;
     value.dealerPending ??= false;
     const bad = () => {
       throw new Error('Файл состояния повреждён. Сохраните его копию перед восстановлением.');
@@ -172,6 +175,7 @@ export class Game {
     )
       bad();
     if (
+      typeof value.dealerControls !== 'boolean' ||
       typeof value.dealerPending !== 'boolean' ||
       (value.dealerPending && value.dealerId === null)
     )
@@ -361,6 +365,10 @@ export class Game {
         s.dealerPending = !!next;
       };
       switch (cmd.action) {
+        case 'setDealerControls':
+          if (typeof cmd.enabled !== 'boolean') throw new Error('Проверьте настройку дилера');
+          s.dealerControls = cmd.enabled;
+          return { ok: true };
         case 'blindPresetDelete': {
           const index = s.blindPresets.findIndex((preset) => preset.id === cmd.blindPresetId);
           if (index < 0) throw new Error('Набор блайндов не найден');
@@ -720,6 +728,7 @@ export class Game {
       stage: s.stage,
       board: [...s.board],
       dealerId: s.dealerId,
+      dealerControls: s.dealerControls,
       dealerPending: s.dealerPending,
       blinds: structuredClone(s.blinds),
       handBlinds: s.handBlinds ? { ...s.handBlinds } : null,

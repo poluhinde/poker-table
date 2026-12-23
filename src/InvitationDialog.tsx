@@ -6,6 +6,7 @@ export function InvitationDialog({
   invitation,
   host,
   hostPort,
+  hostSettings,
   addresses,
   networkReady,
   addressIndex,
@@ -16,6 +17,7 @@ export function InvitationDialog({
   invitation?: { name: string; invitation: string; code?: string };
   host?: boolean;
   hostPort?: number;
+  hostSettings?: import('react').ReactNode;
   addresses: { url: string }[];
   networkReady: boolean;
   addressIndex: number;
@@ -29,7 +31,7 @@ export function InvitationDialog({
   const link = isHost
     ? hostEntryLink(base, hostPort)
     : invitationLink(base, invitation!.invitation);
-  const title = isHost ? 'Ведущий на другом устройстве' : invitation!.name;
+  const title = isHost ? 'Панель ведущего' : invitation!.name;
   const [qr, setQr] = useState<{ link: string; image: string } | null>(null);
   const [feedback, setFeedback] = useState('');
   const [qrError, setQrError] = useState('');
@@ -66,7 +68,7 @@ export function InvitationDialog({
       }
       if (event.key !== 'Tab') return;
       const elements = [
-        ...(dialog.current?.querySelectorAll<HTMLElement>('button, textarea, select') ?? []),
+        ...(dialog.current?.querySelectorAll<HTMLElement>('button, textarea, select, input') ?? []),
       ].filter((e) => !e.hasAttribute('disabled'));
       const first = elements[0],
         last = elements.at(-1);
@@ -124,6 +126,7 @@ export function InvitationDialog({
           </button>
         </div>
         <h2 id="invite-title">{title}</h2>
+        {hostSettings}
         <p>
           {isHost
             ? 'Отсканируйте QR-код планшетом или откройте ссылку — панель ведущего откроется сразу. Подключите планшет к той же Wi-Fi сети, что и ноутбук.'
