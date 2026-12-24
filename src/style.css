@@ -2474,21 +2474,29 @@ footer span {
 .hand-cards .card-inner { z-index: 0; }
 .peek-corner, .peek-slice { position: absolute; top: 0; left: 0; z-index: 1; }
 .peek-corner {
-  width: 100%; height: 33.333333%; touch-action: none; cursor: grab; z-index: 3;
+  width: 100%; height: 50%; touch-action: none; cursor: grab; z-index: 3;
 }
 .peek-slice {
   inset: 0; border-radius: 7px; overflow: hidden; background: ivory; pointer-events: none;
-  clip-path: polygon(0 0, var(--cut) 0, 0 var(--cut));
+
 }
 .peek-slice img { width: 100%; height: 100%; object-fit: fill; display: block; }
-.peek-slice i {
-  position: absolute; top: 0; left: 0; width: var(--cut); height: var(--cut);
-  background: linear-gradient(135deg, transparent 38%, #0004 40%, #d2c49c 42%, #fff6d8 49%, #958862 50%, transparent 51%);
+.player-app footer { position: relative; padding-inline: 48px; }
+.peek-settings { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; text-align: left; letter-spacing: normal; }
+.peek-gear span { color: inherit; }
+.peek-gear { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #788b80; background: transparent; font-size: 23px; }
+.peek-gear:hover, .peek-gear[aria-expanded=true] { background: #ffffff0d; color: #9baa9e; }
+.peek-options { position: absolute; z-index: 8; right: 0; bottom: calc(100% + 4px); width: min(264px, 85vw); font-size: 16px; line-height: 1.4; color: #e0e5dc; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #192e25; box-shadow: 0 8px 26px #0005; }
+.peek-options strong { display: block; padding: 6px 10px; font-size: 14px; color: var(--muted); }
+.peek-options button { font: inherit; width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 8px 10px; background: transparent; color: inherit; border-radius: 7px; text-align: left; }
+.peek-options button:hover, .peek-options button[aria-pressed=true] { background: #ffffff0a; }
+.peek-options button span { color: var(--gold); }
+.peek-outline {
+  position: absolute; inset: 0; z-index: 2; border-radius: 7px;
+  outline: 2px solid var(--gold); outline-offset: 2px; pointer-events: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .peek-slice { animation: lift-corner 120ms ease-out; }
-  @keyframes lift-corner {
-    from { clip-path: polygon(0 0, 2px 0, 0 2px); }
-  }
+.peek-slice .peek-cover {
+  border-radius: 7px;
+  box-shadow: 0 -2px 4px #0004;
 }

@@ -42,13 +42,16 @@ function redeemInvitation() {
   });
 }
 const symbols: Record<string, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };
-const initialPeekDistance = 22;
-function PeekCorner({ value }: { value: string }) {
-  const [distance, setDistance] = useState(0);
+type PeekMode = 'slide' | 'off';
+const peekLabels: Record<PeekMode, string> = { slide: 'Сдвигать рубашку', off: 'Выкл.' };
+function PeekGesture({ value }: { value: string }) {
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [pressed, setPressed] = useState(false);
   const start = useRef<{ x: number; y: number; width: number; id: number } | null>(null);
   function close() {
     start.current = null;
-    setDistance(0);
+    setPressed(false);
+    setOffset({ x: 0, y: 0 });
   }
   useEffect(() => {
     window.addEventListener('blur', close);
@@ -59,24 +62,29 @@ function PeekCorner({ value }: { value: string }) {
     };
   }, []);
   return <>
-    {distance > 0 && <span className="peek-slice" aria-hidden="true"
-      style={{ '--cut': distance + 'px' } as React.CSSProperties}>
+    {pressed && <span className="peek-outline" aria-hidden="true" />}
+    {(offset.x !== 0 || offset.y !== 0) && <span className="peek-slice" aria-hidden="true">
       <img src={cardFace(value)} alt="" draggable={false} />
-      <i />
+      <span className="card-back peek-cover" style={{ transform: 'translate(' + offset.x + 'px, ' + offset.y + 'px)' }}><span>♠</span></span>
     </span>}
-    <span className="peek-corner" title="Потяните угол вниз и вправо"
+    <span className="peek-corner" title="Потяните рубашку в любую сторону"
       onPointerDown={(e) => {
         e.stopPropagation();
         if (!e.isPrimary || e.button !== 0) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
-        setDistance(initialPeekDistance);
+        setPressed(true);
         start.current = { x: e.clientX, y: e.clientY, width: e.currentTarget.parentElement!.offsetWidth, id: e.pointerId };
       }}
       onPointerMove={(e) => {
         const drag = start.current;
         if (!drag || drag.id !== e.pointerId) return;
-        setDistance(Math.min(drag.width * 0.94, Math.max(initialPeekDistance, initialPeekDistance + (e.clientX - drag.x + e.clientY - drag.y) * 0.52)));
+        const dx = e.clientX - drag.x;
+        const dy = e.clientY - drag.y;
+        const travel = Math.hypot(dx, dy);
+        const shift = Math.min(drag.width * 0.8, Math.max(0, travel - 3) * 0.55);
+        const scale = travel ? shift / travel : 0;
+        setOffset({ x: dx * scale, y: dy * scale });
       }}
       onPointerUp={close} onPointerCancel={close} onLostPointerCapture={close}
     />
@@ -88,7 +96,7 @@ function Card({
   animate = false,
   index = 0,
   small = false,
-  peek = false,
+  peek = 'off',
   boardSlot = false,
   winning = false,
 }: {
@@ -97,7 +105,7 @@ function Card({
   animate?: boolean;
   index?: number;
   small?: boolean;
-  peek?: boolean;
+  peek?: PeekMode;
   boardSlot?: boolean;
   winning?: boolean;
 }) {
@@ -132,7 +140,7 @@ function Card({
           </div>
         )}
       </div>
-      {peek && value && !open && <PeekCorner value={value} />}
+      {peek !== 'off' && value && !open && <PeekGesture value={value} />}
     </div>
   );
 }
@@ -384,6 +392,35 @@ function App() {
     isHost && connected && !busy && table?.stage === 'waiting',
     (order, revision, done) => command('reorder', { order, revision }, done),
   );
+  const [peekMode, setPeekMode] = useState<PeekMode>('slide');
+  const [peekSettings, setPeekSettings] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
+  const gearRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!table?.selfId) return;
+    const saved = localStorage.getItem('poker.peekMode') ?? localStorage.getItem('poker.peekMode.' + table.selfId);
+    if (saved) {
+      const mode = saved === 'off' ? 'off' : 'slide';
+      setPeekMode(mode);
+      localStorage.setItem('poker.peekMode', mode);
+    }
+  }, [table?.selfId]);
+  useEffect(() => {
+    if (!peekSettings) return;
+    settingsRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    const outside = (e: PointerEvent) => {
+      if (!settingsRef.current?.contains(e.target as Node)) setPeekSettings(false);
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setPeekSettings(false); gearRef.current?.focus(); }
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [peekSettings]);
   const peekMemoryKey = 'poker.viewedHand.' + (table?.selfId ?? '');
   const [viewedHand, setViewedHand] = useState('');
   function showFullHand() {
@@ -1016,6 +1053,7 @@ function App() {
       ) : (
         <main className="player-layout">
           <section className="personal-hand">
+
             {self?.folded && <p>Вы сбросили карты</p>}
             <button
               type="button"
@@ -1048,7 +1086,7 @@ function App() {
                 <Card
                   key={i}
                   value={table.cards?.[i]}
-                  peek={connected && !!self?.inHand && viewedHand !== String(table.hand)}
+                  peek={connected && self?.inHand && viewedHand !== String(table.hand) ? peekMode : 'off'}
                   open={!!self?.shownCards || (holding && connected)}
                   animate
                   index={i}
@@ -1275,6 +1313,28 @@ function App() {
       <footer>
         ЗА СТОЛОМ <span>♠</span>{' '}
         {!isHost && self ? `· ${self.name}` : 'Раздаём карты. Остальное — за вами.'}
+        {!isHost && self && (
+          <div className="peek-settings" ref={settingsRef}
+            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setPeekSettings(false); }}>
+            {peekSettings && <div className="peek-options" id="peek-options" role="group" aria-label="Просмотр карт">
+              <strong>Просмотр карт</strong>
+              {(Object.keys(peekLabels) as PeekMode[]).map((mode) => (
+                <button key={mode} type="button" aria-pressed={peekMode === mode}
+                  onClick={() => {
+                    localStorage.setItem('poker.peekMode', mode);
+                    setPeekMode(mode);
+                    gearRef.current?.focus();
+                    setPeekSettings(false);
+                  }}>
+                  {peekLabels[mode]} <span aria-hidden="true">{peekMode === mode ? '✓' : ''}</span>
+                </button>
+              ))}
+            </div>}
+            <button type="button" ref={gearRef} className="peek-gear" aria-label="Настройки просмотра карт"
+              title="Настройки просмотра карт" aria-expanded={peekSettings} aria-controls={peekSettings ? 'peek-options' : undefined}
+              onClick={() => setPeekSettings(!peekSettings)}><span aria-hidden="true">⚙</span></button>
+          </div>
+        )}
       </footer>
     </div>
   );
