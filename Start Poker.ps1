@@ -61,10 +61,14 @@ try {
     Set-Content -LiteralPath $installStamp -Value $lockHash -NoNewline
   }
 
-  Write-Host 'Building the current project...'
-  & $npmCmd run build
-  if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
-
+  & $nodeExe scripts/build-cache.mjs check
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host 'Building the current project...'
+    & $npmCmd run build
+    if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE" }
+  } else {
+    Write-Host 'Using existing build.'
+  }
   if ($PrepareOnly) { exit 0 }
   & $nodeExe (Join-Path $PSScriptRoot 'dist-server\server\index.js') --open
   if ($LASTEXITCODE -ne 0) { throw "Poker server exited with code $LASTEXITCODE" }

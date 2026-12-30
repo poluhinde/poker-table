@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch server/index.ts",
-    "build": "tsc --noEmit && vite build && tsc -p tsconfig.server.json",
+    "build": "tsc --noEmit && vite build && tsc -p tsconfig.server.json && node scripts/build-cache.mjs record",
     "start": "node dist-server/server/index.js",
     "test": "vitest run",
     "check": "tsc --noEmit",
