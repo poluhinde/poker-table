@@ -1,3 +1,4 @@
+import { useTvLayout } from './TvLayout';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io, type Socket } from 'socket.io-client';
@@ -162,6 +163,50 @@ function RebuyDots({ count }: { count: number }) {
     </>
   );
 }
+function PhoneFullscreen() {
+  const [active, setActive] = useState(!!document.fullscreenElement);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const sync = () => setActive(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  if (!document.fullscreenEnabled) return null;
+  const label = active ? 'Выйти из полноэкранного режима' : 'Открыть на весь экран';
+  return <div className="phone-fullscreen">
+    <button type="button" className="secondary" aria-label={label} title={label} onClick={async () => {
+      setError(false);
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch { setError(true); }
+    }}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d={active ? 'M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5' : 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6'} />
+      </svg>
+    </button>
+    {error && <small role="status">Браузер не смог переключить режим</small>}
+  </div>;
+}
+function ScreenInfo() {
+  const read = () => ({
+    screen: window.screen.width + ' × ' + window.screen.height,
+    viewport: window.innerWidth + ' × ' + window.innerHeight,
+  });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const update = () => setSize(read());
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+  return <details className="screen-info" onToggle={(e) => { if (e.currentTarget.open) setSize(read()); }}>
+    <summary>Экран</summary>
+    <div><strong>Размеры в браузере</strong><br />
+      Экран: {size.screen}<br />Окно: {size.viewport}<br />
+      <small>Ширина × высота в CSS-пикселях</small>
+    </div>
+  </details>;
+}
 function App() {
   const [token, setToken] = useState(() =>
       initialInvitation !== null ? '' : (localStorage.getItem(storageKey) ?? ''),
@@ -205,7 +250,7 @@ function App() {
     };
   }, [autoJoin]);
   const [confirm, setConfirm] = useState<{
-    action: Action | 'showCards';
+    action: Action | 'showCards' | 'resetLayout';
     hand?: number;
     playerId?: string;
     playerPresetId?: string;
@@ -452,6 +497,17 @@ function App() {
     winnerLabel = `${winners.length > 1 ? 'Победители' : 'Победитель'}: ${winners.map((p) => p.name).join(', ')}. Комбинация: ${table?.winningCombination ?? ''}.`,
     canAct = connected && !busy && !seats.dragging,
     stage = table?.stage ?? 'waiting';
+  const tv = useTvLayout(isHost ? table?.players ?? [] : [], tableFocus && isHost, () => setConfirm({
+    action: 'resetLayout',
+    title: 'Сбросить раскладку?',
+    description: 'Масштаб стола, размеры карт и позиции вернутся к автоматическим значениям для этого экрана.',
+  }));
+  const previewSeats = tv.editing ? [...seats.players] : [...activeSeats];
+  if (tv.editing && !previewSeats.some(p => tv.slotFor(p.id) === tv.selected)) {
+    previewSeats.push({ id: 'preview-slot', name: 'Место ' + (tv.selected + 1), seat: tv.selected + 1,
+      online: false, inHand: false, eliminated: false, rebuys: 0 });
+  }
+  const dealerPosition = tv.manual && table?.dealerId ? tv.layout.slots[tv.slotFor(table.dealerId)] : undefined;
   const board = () => (
     <div className="board">
       {Array.from({ length: 5 }, (_, i) => (
@@ -536,6 +592,7 @@ function App() {
         (isHost && table && tableFocus ? ' table-focus' : '')
       }
     >
+      <PhoneFullscreen />
       {!isHost && !table && (
         <header className="topbar">
           <a className="brand" href="/">
@@ -655,6 +712,9 @@ function App() {
                 <h1>Ваш вечер. Ваш стол.</h1>
               </div>
               <div className="table-view-actions">
+                {tv.editing ? tv.editor : (<>
+                {tableFocus && tv.toolbar}
+                <ScreenInfo />
                 <span className="hand-badge">
                   Раздача <b>{String(table.hand).padStart(2, '0')}</b>
                 </span>
@@ -665,12 +725,15 @@ function App() {
                 >
                   {tableFocus ? '↙ Полный вид' : '⛶ Только стол'}
                 </button>
+                </>)}
               </div>
             </div>
             <div
-              className={'poker-table ' + (dealMotion ? 'animate-deal' : '')}
+              ref={tv.tableRef} {...tv.pointer}
+              className={'poker-table ' + (tv.manual ? 'tv-manual ' : '') + (tv.editing ? 'tv-editing' : dealMotion ? 'animate-deal' : '')}
               style={
                 {
+                  ...(tv.manual ? { width: tv.layout.width + '%', marginInline: 'auto' } : {}),
                   '--seat-bottom-gap':
                     (Math.max(
                       0,
@@ -685,11 +748,12 @@ function App() {
               <div className="felt-ring" />
               <BlindTimer table={table} connected={connected} canAct={canAct} send={command} />
               <DealerChip
+                position={dealerPosition}
                 players={activeSeats}
                 dealerId={table.dealerId}
                 pending={table.dealerPending}
                 onMove={
-                  canAct && activeSeats.length > 1
+                  !tv.editing && canAct && activeSeats.length > 1
                     ? (playerId) => command('setDealer', { playerId })
                     : undefined
                 }
@@ -702,25 +766,33 @@ function App() {
                 {board()}
                 {(!tableFocus || (stage === 'river' && winners.length > 0)) && tableCaption()}
               </div>
-              {activeSeats.map((p, i) => {
-                const seat = seatLayout(i, activeSeats.length, tableFocus);
-                const wideSeat = wideFocusSeatLayout(i, activeSeats.length);
+              {previewSeats.map((p, i) => {
+                const slot = p.id === 'preview-slot' ? tv.selected : tv.slotFor(p.id);
+                const custom = tv.manual ? tv.layout.slots[slot] : undefined;
+                const preview = tv.editing && slot === tv.selected;
+                const shown = tv.editing ? (tv.part === 'open' ? tv.hands[slot] : undefined) : p.shownCards;
+                const seat = custom ?? seatLayout(i, previewSeats.length, tableFocus);
+                const wideSeat = custom ?? wideFocusSeatLayout(i, previewSeats.length);
                 return (
                   <div
                     key={p.id}
                     data-dealer-seat={p.id}
+                    data-layout-slot={slot} data-selected={preview || undefined}
                     className={
                       'seat ' +
                       (!p.online ? 'offline' : '') +
-                      (p.inHand ? ' active-seat' : ' inactive-seat') +
-                      (visibleWinnerIds?.includes(p.id)
+                      ((tv.editing || p.inHand) ? ' active-seat' : ' inactive-seat') +
+                      (!tv.editing && visibleWinnerIds?.includes(p.id)
                         ? ' winning-seat'
-                        : p.shownCards && winners.length
+                        : !tv.editing && p.shownCards && winners.length
                           ? ' losing-hand'
                           : '')
                     }
                     style={
                       {
+                        ...(custom ? { '--tv-card-width': (shown?.length ? tv.layout.open : tv.layout.closed) + 'cqw',
+                          '--tv-dx': ((shown?.length ? custom.openX : custom.cardX)-custom.x) + 'cqw',
+                          '--tv-dy': ((shown?.length ? custom.openY : custom.cardY)-custom.y) + 'cqh' } : {}),
                         '--seat-x': seat.x + '%',
                         '--seat-y': seat.y + '%',
                         '--wide-seat-x': wideSeat.x + '%',
@@ -735,20 +807,20 @@ function App() {
                       } as React.CSSProperties
                     }
                   >
-                    {p.inHand && (
+                    {(p.inHand || tv.editing) && (
                       <div
-                        className={'seat-cards' + (p.shownCards?.length ? ' revealed-hand' : '')}
+                        className={'seat-cards' + (shown?.length ? ' revealed-hand' : '')}
                         key={table.hand}
                       >
                         <Card
                           small
-                          value={p.shownCards?.[0]}
-                          winning={raisedPlayerCards[p.id]?.includes(p.shownCards?.[0] ?? '')}
+                          value={shown?.[0]}
+                          winning={!tv.editing && raisedPlayerCards[p.id]?.includes(p.shownCards?.[0] ?? '')}
                         />
                         <Card
                           small
-                          value={p.shownCards?.[1]}
-                          winning={raisedPlayerCards[p.id]?.includes(p.shownCards?.[1] ?? '')}
+                          value={shown?.[1]}
+                          winning={!tv.editing && raisedPlayerCards[p.id]?.includes(p.shownCards?.[1] ?? '')}
                         />
                       </div>
                     )}
@@ -760,7 +832,7 @@ function App() {
                   </div>
                 );
               })}
-              {activeSeats.length === 0 && (
+              {!tv.editing && activeSeats.length === 0 && (
                 <div className="empty-seat">
                   <span>＋</span>
                   {table.players.length
@@ -770,7 +842,7 @@ function App() {
                       : 'Добавьте игроков справа'}
                 </div>
               )}
-              {tableFocus && handControls()}
+              {tableFocus && !tv.editing && handControls()}
             </div>
             {!tableFocus && handControls()}
             <div className="footnote">
@@ -1273,8 +1345,13 @@ function App() {
               </button>
               <button
                 className="primary"
-                disabled={!canAct}
+                disabled={confirm.action !== 'resetLayout' && !canAct}
                 onClick={() => {
+                  if (confirm.action === 'resetLayout') {
+                    tv.resetToAutomatic();
+                    setConfirm(null);
+                    return;
+                  }
                   if (confirm.action === 'showCards') {
                     setBusy(true);
                     setError('');
@@ -1304,13 +1381,14 @@ function App() {
                   });
                 }}
               >
-                {busy ? 'Выполняем…' : 'Подтвердить'}
+                {confirm.action === 'resetLayout' ? 'Сбросить' : busy ? 'Выполняем…' : 'Подтвердить'}
               </button>
             </div>
           </section>
         </div>
       )}
       <footer>
+        {(!isHost || !table) && <ScreenInfo />}
         ЗА СТОЛОМ <span>♠</span>{' '}
         {!isHost && self ? `· ${self.name}` : 'Раздаём карты. Остальное — за вами.'}
         {!isHost && self && (

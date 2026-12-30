@@ -2,11 +2,13 @@ import { useState } from 'react';
 import type { PlayerView } from '../shared/types';
 
 export function DealerChip({
+  position,
   players,
   dealerId,
   pending,
   onMove,
 }: {
+  position?: { x: number; y: number };
   players: PlayerView[];
   dealerId: string | null;
   pending: boolean;
@@ -21,8 +23,8 @@ export function DealerChip({
   const index = players.findIndex((p) => p.id === dealerId);
   if (index < 0) return null;
   const angle = (index / Math.max(players.length, 1)) * Math.PI * 2 - Math.PI / 2;
-  const x = 50 + 43 * Math.cos(angle),
-    y = 50 + 43 * Math.sin(angle);
+  const x = position?.x ?? 50 + 43 * Math.cos(angle),
+    y = position?.y ?? 50 + 43 * Math.sin(angle);
   const label = (pending ? 'Следующий дилер: ' : 'Дилер: ') + players[index].name;
   return (
     <button

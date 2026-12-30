@@ -2500,3 +2500,33 @@ footer span {
   border-radius: 7px;
   box-shadow: 0 -2px 4px #0004;
 }
+
+.screen-info { position: relative; font: 14px/1.5 system-ui, sans-serif; letter-spacing: normal; }
+.screen-info summary { cursor: pointer; color: var(--muted); padding: 8px; }
+.screen-info[open] { z-index: 15; }
+.screen-info > div { position: absolute; top: 100%; right: 0; width: max-content; max-width: 90vw; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #192e25; color: #e0e5dc; text-align: left; }
+footer .screen-info > div { top: auto; bottom: 100%; left: 0; right: auto; }
+
+.tv-editor { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; padding:0; }
+.tv-editor label { display:inline-flex; align-items:center; gap:6px; }
+.tv-editor select, .table-view-actions select { width:auto; }
+.tv-editor input[type=range] { width:110px; }
+.host-app.table-focus .tv-manual { container-type:size; height:auto; aspect-ratio:1.45; }
+.host-app.table-focus .tv-manual .seat-cards { left:calc(50% + var(--tv-dx)); top:calc(50% + var(--tv-dy)); }
+.host-app.table-focus .tv-manual .seat-cards .card.small { width:var(--tv-card-width); }
+.tv-editing .seat, .tv-editing .seat-cards { touch-action:none; cursor:move; user-select:none; transition:none; }
+.tv-editing .seat[data-selected] .seat-name { outline:2px solid var(--gold); }
+.tv-editor :focus-visible, .table-view-actions :focus-visible { outline:2px solid var(--gold); }
+
+.tv-scale-value { display: inline-block; width: 4.5ch; font-variant-numeric: tabular-nums; text-align: right; }
+.tv-editor input.tv-scale-slider { width: clamp(150px, 17vw, 260px); flex: none; padding: 0; touch-action: none; }
+
+.phone-fullscreen { display: none; }
+@media (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+  footer .screen-info { font: inherit; letter-spacing: inherit; }
+  footer .screen-info > div { font: 14px/1.5 system-ui, sans-serif; letter-spacing: normal; }
+  .host-app .table-view-actions { padding-right: 44px; }
+  .player-app .topbar .header-right { margin-right: 40px; }
+  .phone-fullscreen { position: absolute; top: 0; right: 4px; z-index: 9; display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-top: env(safe-area-inset-top, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .phone-fullscreen button.secondary, .phone-fullscreen button.secondary:hover, .phone-fullscreen button.secondary:active { background: transparent; border: 0; box-shadow: none; order: 1; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+}
